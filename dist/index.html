@@ -1,0 +1,6 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Piste • Prospection</title>
+<link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/180.png"><meta name="theme-color" content="#6841eb"><link rel="stylesheet" href="style.css">
+<header><div class="wrap"><b class="brand"><svg viewBox="0 0 34 34" width="36"><path fill="#7047f9" d="M2 32V15Q2 2 15 2H33L21 14H12Z"/><path fill="#a58aff" d="M12 17H30L19 28H5Z"/></svg>Piste</b><nav></nav><button class="ai" onclick="assistant()" id="ai"></button><button id="syncBtn" onclick="syncMenu()">Connexion</button></div></header>
+<main class="wrap"><section class="line"><h1 id="heading"></h1><button id="dataBtn" onclick="backup()"></button><button class="primary" id="addBtn" onclick="edit()"></button></section>
+<div id="stats"></div><article><section class="tools"><label id="searchBox"><input id="query" placeholder="Rechercher un prospect..." aria-label="Recherche"></label><button id="filterBtn" onclick="filters()"></button><div class="switch" id="switcher"></div></section><div id="results"></div><footer></footer></article></main>
+<dialog></dialog><div id="toast" role="status"></div><script src="sync.js"></script><script src="conversations.js"></script><script src="app.js"></script></html>

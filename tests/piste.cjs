@@ -1,0 +1,68 @@
+const assert=require('node:assert'),vm=require('node:vm'),fs=require('fs')
+let dom={},storage={}
+function el(s){return dom[s]??={value:'',insertAdjacentHTML(){},showModal(){},close(){}}}
+let ctx={setInterval(){},document:{querySelector:el},localStorage:{getItem:k=>storage[k],setItem:(k,v)=>storage[k]=v},setTimeout(){},clearTimeout(){},confirm:()=>true,FormData:class{constructor(v){return Object.entries(v)}},assert,URL}
+for(let id of ['heading','stats','query','filterBtn','switcher','results','searchBox','ai','dataBtn','addBtn','who','promptText'])ctx[id]=el('#'+id)
+ctx.tick=setImmediate;ctx.console=console;ctx.File=File;ctx.crypto=crypto;ctx.confirm=()=>true;ctx.alert=msg=>{throw Error(msg)};el("dialog audio").pause=()=>{};el("dialog").open=true;Object.assign(ctx,{window:{addEventListener(){}},navigator:{},structuredClone});el('#syncBtn').classList={toggle(){}}
+vm.runInNewContext(fs.readFileSync('sync.js','utf8')+'\n'+fs.readFileSync("conversations.js","utf8")+"\n"+fs.readFileSync('app.js','utf8')+`
+assert(results.innerHTML.includes('Maison Léonie'))
+metric(2);assert(results.innerHTML.includes('Maison Léonie'))
+assert(results.innerHTML.includes('Garage Dupont'))
+assert(!results.innerHTML.includes('Atelier Flora'))
+assert(stats.innerHTML.includes('À contacter<strong>7</strong>'))
+assert.equal(results.innerHTML.match(/<tr onclick/g).length,7)
+filters();assert(dialog.innerHTML.includes('value="contact" selected'))
+filter.city='Lyon';render();assert.equal(results.innerHTML.match(/<tr onclick/g).length,2)
+reset(0);assert.equal(data.length,12)
+reset(1);assert(!results.innerHTML.includes('Garage Dupont'))
+assert($('nav').innerHTML.includes('Validés'));assert(!$('nav').innerHTML.includes('Relances'))
+assert.deepEqual(states.slice(0,6),['À contacter','Contacté','À relancer','Intéressé','Client','Perdu'])
+reset(2);assert(results.innerHTML.includes('Studio Noma'))
+clearDemo();assert(!data.length)
+edit();$('form').onsubmit({preventDefault(){},target:{name:'Test',city:'Paris',sector:'Coiffeur',state:'0',site:'example.com',due:'2026-12-23'}})
+assert.equal(JSON.parse(localStorage.getItem('piste1'))[0].site,'https://example.com/')
+reset(1);assert(!results.innerHTML.includes('Test'))
+edit(data[0].id);assert(dialog.innerHTML.includes('Validé'))
+$('form').onsubmit({preventDefault(){},target:{name:'Test',city:'Paris',sector:'Coiffeur',state:'6',site:'example.com',due:'2026-12-23'}})
+assert(results.innerHTML.includes('Test'));assert.equal(JSON.parse(localStorage.getItem('piste1'))[0].state,6)
+filters();assert(dialog.innerHTML.includes('Validé'))
+metric(2);assert(!results.innerHTML.includes('Test'));reset(1)
+detail(data[0].id);assert(dialog.innerHTML.includes('Paris'))
+who.value=data[0].id;assistant(data[0].id);assert(promptText.value.includes('Coiffeur'))
+board=true;render();assert(results.innerHTML.includes('Test'))
+assert(results.innerHTML.includes('Conversation'))
+assert(!conversationButton({state:0}))
+for(let state=1;state<=6;state++)assert(conversationButton({state}).includes('Conversation'))
+assert(!markdown('<img onerror=abc>').includes('<img'))
+assert(markdown('**Bonjour**').includes('<b>Bonjour</b>'))
+;(async()=>{
+let files=new Map()
+fileStore=async action=>action({get:k=>files.get(k),put:(v,k)=>files.set(k,v),delete:k=>files.delete(k)})
+let id=data[0].id
+await conversation(id)
+assert($('#mediaView').innerHTML.includes('Aucune conversation'))
+for(let f of [new File(['# Appel'],'test.md'),new File(['audio'],'test.mp3',{type:'audio/mpeg'})]){
+ $('#filePick').files=[f];$('#filePick').onchange()
+ await new Promise(resolve=>tick(resolve))
+ assert.equal(files.size,1)
+ assert.equal(JSON.parse(localStorage.getItem('piste1'))[0].attachment,data[0].attachment)
+ await conversation(id)
+ assert($('#mediaView').innerHTML.includes(f.name))
+ assert($('#mediaView').innerHTML.includes(f.type?'<audio controls':'<h3>Appel</h3>'))
+}
+$('#removeFile').onclick()
+await new Promise(resolve=>tick(resolve))
+assert.equal(files.size,0)
+assert(!data[0].attachment)
+removeItem(id);assert(!data.length)
+session={user:{id:'bob'},expires_at:Date.now()}
+let server
+request=async(path,options)=>{if(options){let update=JSON.parse(options.body);if(server&&update.revision!==server.revision+1)return {json:async()=>[]};server=update}return {json:async()=>[structuredClone(server)]}}
+await push([{id:88,state:0,name:'A'}]);assert.equal(revision,1)
+await push([{id:88,state:1,name:'A'}]);assert.equal(revision,2)
+assert.equal((await pull()).prospects[0].state,1)
+server.revision++;await assert.rejects(push([]),/simultanée/)
+assert.equal(server.prospects.length,1)
+console.log('OK')
+})()
+`,ctx)
