@@ -7,3 +7,6 @@
 @media(max-width:790px){td:last-child:has(.talk){display:block;grid-column:2/4;width:auto;padding:6px 0 0 46px}.actions{justify-content:start}.actions .bare{display:none}.actions .talk{padding:4px 8px;font-size:12px}}
 #syncBtn{font-size:13px;border-radius:20px;padding:8px 11px;color:#535d70;background:#f7f8fb;gap:6px}#syncBtn:before{content:'';width:7px;height:7px;background:#969eb0;border-radius:50%}#syncBtn.online:before{background:#11986e}
 @media(max-width:550px){#syncBtn{font-size:12px;padding:7px}.brand{font-size:21px;gap:4px}.brand svg{width:26px}header .ai{padding:8px;gap:5px;font-size:12px}header .wrap{gap:5px}dialog input,dialog textarea,dialog select{font-size:16px}.line #addBtn{font-size:12px}.tools label{overflow:hidden}}
+
+.dailyQueue{display:block;font-size:14px;letter-spacing:0;font-weight:500;color:#565e76;margin-top:5px}
+.dailyQueue button{display:inline;padding:2px 0;background:none;color:#5938bd;font-size:inherit;border:0;text-decoration:underline;text-underline-offset:3px}
