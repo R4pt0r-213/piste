@@ -64,9 +64,9 @@ async function push(rows){
   if(!result)throw Error('Modification simultanée. Les données en ligne sont préservées. Actualise puis réessaie.')
   const old=committed
   adopt(result)
-  const removed=old.filter(x=>x.attachment&&!rows.some(y=>y.attachment===x.attachment))
+  const keep=new Set(callFiles(rows)),removed=callFiles(old).filter(k=>!keep.has(k))
   if(removed.length)try{
-    await request('/storage/v1/object/piste-private',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:removed.map(x=>session.user.id+'/'+x.attachment)})})
+    await request('/storage/v1/object/piste-private',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:removed.map(key=>session.user.id+'/'+key)})})
   }catch{alert('Fiche enregistrée. Un ancien fichier reste dans le stockage privé.')}
 }
 async function guarded(fn){

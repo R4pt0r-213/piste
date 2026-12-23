@@ -10,3 +10,12 @@
 
 .dailyQueue{display:block;font-size:14px;letter-spacing:0;font-weight:500;color:#565e76;margin-top:5px}
 .dailyQueue button{display:inline;padding:2px 0;background:none;color:#5938bd;font-size:inherit;border:0;text-decoration:underline;text-underline-offset:3px}
+.voiceLaunch{width:100%;margin-top:16px;background:#fff7f7;border-color:#f5d2d7;color:#9e233d;padding:13px}
+.voiceLaunch span,#micStart i{width:13px;height:13px;background:#d82443;border-radius:50%}
+.memo{display:grid;gap:14px;min-width:0}.memo [hidden]{display:none!important}.memo>*{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.memo audio{width:100%;margin:12px auto}.memo small,.memo p{font-size:14px;line-height:1.45;color:#565c74}.memo h3,.memo p{margin:0}.recPanel{text-align:center;border-radius:18px;padding:20px 14px;background:#f6f5fb}
+#micClock{display:block;font-size:42px;font-variant-numeric:tabular-nums;letter-spacing:-1px;margin:10px 0}
+#micStart{background:#c91b39;color:white;padding:13px 22px;margin:0 auto 15px;border-radius:28px;font-size:16px}
+#micStart i{background:white}#micStart.live i{border-radius:3px}
+#micReview .line{justify-content:center;margin:0 0 10px}#micCopy{display:inline-flex;font-size:13px;margin:0 0 10px}
+.memoEntry{justify-content:space-between;text-align:left;white-space:normal;padding:14px}.memoEntry small{display:block;font-weight:400}

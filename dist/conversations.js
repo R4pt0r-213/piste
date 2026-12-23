@@ -119,3 +119,162 @@ async function conversation(id){
   }
   remove.onclick=()=>{if(confirm('Supprimer la conversation de ce prospect ?'))change(null)}
 }
+
+// Les appels et la pièce jointe historique ont des cycles de vie distincts.
+function callFiles(rows){
+  return rows.flatMap(x=>[x.attachment,...(x.calls||[]).map(c=>c.key)]).filter(k=>typeof k==='string'&&/^[a-f0-9-]{36}$/.test(k))
+}
+const durationLabel=n=>[Math.floor(n/60),Math.floor(n%60)].map(v=>String(v).padStart(2,'0')).join(':')
+const callLabel=c=>new Date(c.date).toLocaleString('fr-FR',{dateStyle:'medium',timeStyle:'short'})
+function memoFile(c){return {attachment:c.key,filename:c.filename,filetype:c.type}}
+function memoName(c){return 'Compte-rendu-'+c.date.slice(0,10)+'-'+c.key.slice(0,8)+'.md'}
+function callsView(id){
+  const x=get(id)
+  if(!cloud)return modal('Compte rendu vocal','<p>Connecte-toi au compte Piste synchronisé pour conserver tes mémos sur la fiche et retrouver le texte sur ton Mac.</p><button class="primary" onclick="syncMenu()">Connexion</button>')
+  const list=x.calls||[],owner=session.user.id
+  modal('Compte rendu vocal',`<section class="memo">
+    <strong>${esc(x.name)} · ${esc(x.city)}</strong>
+    <div class="recPanel">
+      <small id="micState" role="status">Après avoir raccroché, raconte ton échange.</small>
+      <output id="micClock">00:00</output>
+      <button id="micStart"><i></i><span>Enregistrer</span></button>
+      <div id="micReview" hidden><audio playsinline controls></audio><div class="line"><button id="micRetry">Recommencer</button><button class="primary" id="micSave">Sauvegarder</button></div><a id="micCopy">Garder une copie audio</a></div>
+      <p id="micHelp">Garde cet écran ouvert. Le micro enregistre ton résumé après l’appel, jusqu’à 10 minutes.</p>
+    </div>
+    <small>Audio privé dans Piste. Le Mac prépare le Markdown dès que la synchronisation est active.</small>
+    <h3>Mes comptes rendus · ${list.length}</h3>
+    ${list.map((c,i)=>`<button class="memoEntry" onclick="showCall(${id},${i})"><span>${esc(callLabel(c))}<small>${c.md?'Texte disponible':'En attente du Mac'} · ${durationLabel(c.seconds)}</small></span>›</button>`).join('')||'<small>Ton premier mémo apparaîtra ici.</small>'}
+    <button id="micReturn" onclick="detail(${id})">Retour à la fiche</button></section>`)
+  const start=$('#micStart'),status=$('#micState'),clock=$('#micClock'),review=$('#micReview'),audio=$('#micReview audio'),copy=$('#micCopy')
+  const active=()=>dialog.open&&start===$('#micStart')&&session?.user?.id===owner
+  let rec,stream,file,meta,timer,phase='idle',began
+  const stopTracks=()=>{clearInterval(timer);stream?.getTracks().forEach(t=>t.stop());stream=null}
+  const elapsed=()=>Math.min(600,Math.floor((Date.now()-began)/1000))
+  function lock(value){
+    for(const btn of dialog.querySelectorAll('.bare,#micReturn,.memoEntry'))btn.disabled=value
+  }
+  function cancel(e){if(active()&&phase!=='idle')e.preventDefault()}
+  function leaving(e){if(active()&&phase!=='idle'){e.preventDefault();e.returnValue=''}}
+  function background(){if(document.hidden&&phase==='recording')stop()}
+  function dispose(){
+    stopTracks()
+    dialog.removeEventListener('cancel',cancel)
+    document.removeEventListener('visibilitychange',background)
+    window.removeEventListener('beforeunload',leaving)
+    dialog.removeEventListener('close',dispose)
+  }
+  dialog.addEventListener('cancel',cancel)
+  dialog.addEventListener('close',dispose)
+  window.addEventListener('beforeunload',leaving)
+  document.addEventListener('visibilitychange',background)
+  for(const btn of dialog.querySelectorAll('.bare,#micReturn,.memoEntry'))btn.addEventListener('click',e=>{
+    if(phase==='review'&&!confirm('Quitter sans sauvegarder cet enregistrement ?')){e.preventDefault();e.stopImmediatePropagation();return}
+    dispose()
+  },true)
+  function reset(message){
+    stopTracks();releaseMedia();phase='idle';file=null;lock(false)
+    start.hidden=false;start.disabled=false;start.classList.remove('live')
+    start.querySelector('span').textContent='Enregistrer'
+    review.hidden=true;clock.textContent='00:00';status.textContent=message
+  }
+  function stop(){
+    if(phase!=='recording')return
+    clearInterval(timer);phase='stopping';start.disabled=true
+    status.textContent='Préparation de l’écoute…'
+    if(rec.state!=='inactive')rec.stop()
+  }
+  start.onclick=async()=>{
+    if(phase==='recording')return stop()
+    if(phase!=='idle')return
+    if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder)return reset('Ouvre Piste dans Safari en HTTPS pour accéder au micro.')
+    phase='asking';lock(true);start.disabled=true;status.textContent='Autorise le microphone…'
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({audio:true})
+      if(!active()||document.hidden){reset('Reviens sur cet écran puis réessaie.');return}
+      const type=['audio/mp4','audio/webm;codecs=opus','audio/webm','audio/ogg;codecs=opus'].find(t=>MediaRecorder.isTypeSupported?.(t))
+      rec=new MediaRecorder(stream,type?{mimeType:type}:{})
+      const parts=[],key=crypto.randomUUID()
+      let failed=false
+      rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
+      rec.onerror=()=>{failed=true;stop()}
+      stream.getAudioTracks()[0].onended=stop
+      rec.onstop=()=>{
+        const seconds=elapsed()
+        stopTracks()
+        if(!active())return
+        if(!parts.length)return reset('Aucun son reçu. Vérifie le micro et réessaie.')
+        const mime=parts[0].type||rec.mimeType||type||'audio/mp4'
+        const ext=mime.includes('webm')?'webm':mime.includes('ogg')?'ogg':'m4a'
+        file=new File(parts,'Memo-'+key+'.'+ext,{type:mime})
+        meta={key,filename:file.name,date:new Date(began).toISOString(),type:mime,seconds}
+        phase='review';lock(false);clock.textContent=durationLabel(seconds)
+        status.textContent=failed?'Capture interrompue. Vérifie l’extrait.':'Réécoute ou sauvegarde ton mémo.'
+        start.hidden=true;review.hidden=false
+        conversationURL=URL.createObjectURL(file)
+        audio.src=copy.href=conversationURL;copy.download=file.name
+      }
+      rec.start();began=Date.now();phase='recording';start.disabled=false
+      start.classList.add('live');start.querySelector('span').textContent='Arrêter'
+      status.textContent='Enregistrement en cours'
+      timer=setInterval(()=>{clock.textContent=durationLabel(elapsed());if(elapsed()>=600)stop()},250)
+    }catch(e){reset(e.name==='NotAllowedError'?'Micro refusé. Autorise le micro pour Piste dans Safari, puis réessaie.':'Micro indisponible. Termine ton appel et vérifie le microphone.')}
+  }
+  $('#micRetry').onclick=()=>{if(confirm('Effacer cette prise et recommencer ?')){reset('Prêt pour une nouvelle prise.');start.click()}}
+  $('#micSave').onclick=async()=>{
+    if(phase!=='review')return
+    phase='saving';lock(true);audio.pause();status.textContent='Sauvegarde dans Piste…'
+    const done=await guarded(async()=>{
+      if(!active())throw Error('Compte modifié.')
+      const current=await pull()
+      if(current.revision!==revision)adopt(current)
+      const rows=structuredClone(data),row=rows.find(y=>y.id===id)
+      if(!row||row.name!==x.name)throw Error('La fiche a changé. Télécharge ta copie audio.')
+      if(row.calls?.some(c=>c.key===meta.key))return
+      try{await putFile(meta.key,file)}
+      catch(err){
+        // Nouvelle tentative après un retour réseau incertain.
+        const existing=await readFile(memoFile(meta)).catch(()=>null)
+        if(existing?.size!==file.size)throw err
+      }
+      row.calls=[meta,...(row.calls||[])]
+      try{await push(rows)}catch(e){
+        const check=await pull()
+        adopt(check)
+        if(!callFiles(check.prospects).includes(meta.key)){
+          await request('/storage/v1/object/piste-private',{method:'DELETE',headers:{'Content-Type':'application/json'},body:JSON.stringify({prefixes:[owner+'/'+meta.key]})})
+          throw e
+        }
+      }
+    })
+    if(done){dispose();callsView(id);toast('Mémo sauvegardé')}
+    else{phase='review';lock(false);status.textContent='Réessaie ou garde une copie audio avant de quitter.'}
+  }
+}
+async function showCall(id,i){
+  const x=get(id),c=x.calls[i]
+  modal('Compte rendu vocal',`<div class="memo"><strong>${esc(x.name)} · ${esc(callLabel(c))}</strong><div id="callBody">Chargement audio…</div>
+    <div id="memoText" class="transcript"></div><button id="memoDownload" ${c.md?'':'hidden'}>Télécharger le Markdown</button>
+    <div class="line"><button onclick="callsView(${id})">Retour</button><button class="danger" id="callDelete">Supprimer de Piste</button></div></div>`)
+  const view=$('#callBody')
+  $('#memoText').textContent=c.md||'La transcription apparaît après le prochain traitement sur le Mac. Rouvre la fiche après actualisation.'
+  $('#memoDownload').onclick=()=>{
+    if(!c.md)return
+    const a=document.createElement('a')
+    a.href=URL.createObjectURL(new Blob([c.md],{type:'text/markdown;charset=utf-8'}))
+    a.download=memoName(c);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000)
+  }
+  $('#callDelete').onclick=async()=>{
+    if(!confirm('Supprimer ce mémo et son texte de Piste ? La copie sur le Mac restera sur le disque.'))return
+    if(await guarded(async()=>{
+      const rows=structuredClone(data),row=rows.find(y=>y.id===id)
+      row.calls=row.calls.filter(k=>k.key!==c.key)
+      await push(rows)
+    }))callsView(id)
+  }
+  try{
+    const f=await readFile(memoFile(c))
+    if(!dialog.open||view!==$('#callBody'))return
+    conversationURL=URL.createObjectURL(f)
+    view.innerHTML='<audio playsinline controls src="'+conversationURL+'"></audio><a download="'+esc(c.filename)+'" href="'+conversationURL+'">Télécharger l’audio</a>'
+  }catch{view.textContent='Audio indisponible. Actualise Piste puis réessaie.'}
+}
