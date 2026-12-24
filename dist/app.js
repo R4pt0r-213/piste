@@ -48,8 +48,68 @@ ai.innerHTML=icon('ai')+'Assistant IA';dataBtn.innerHTML=icon('save')+'<span>Don
 render()
 startSync()
 dialog.onclose=()=>{if(!dialog.open)releaseMedia()}
-function modal(title,html){releaseMedia();dialog.innerHTML=`<div class="line"><h2>${esc(title)}</h2><button class="bare" title="Fermer" onclick="dialog.close()">${icon('close')}</button></div>${html}`;dialog.showModal();dialog.scrollTop=0}
-const fields={name:'Établissement',city:'Ville',sector:'Secteur',contact:'Interlocuteur',phone:'Téléphone',email:'E-mail',address:'Adresse',offer:'Service ciblé',state:'Statut',due:'Prochaine relance',web:'Présence web',site:'Site internet',source:'Fiche Google ou réseau social',notes:'Remarques et échanges'}
+function modal(title, html) {
+  releaseMedia();
+
+  dialog.innerHTML = `
+    <div class="line">
+      <h2 style="display:flex;align-items:center;gap:10px">
+        ${esc(title)}
+        ${html.includes('Modifier la fiche') ? `
+          <button type="button" id="copyBusinessName"
+            title="Copier le nom"
+            aria-label="Copier le nom du commerce"
+            style="background:#f3efff;color:#7045f5;
+            border:none;border-radius:8px;
+            padding:8px;cursor:pointer;display:flex;
+            align-items:center;justify-content:center;
+            flex-shrink:0">
+            <svg width="18" height="18" viewBox="0 0 24 24"
+              fill="none" stroke="currentColor"
+              stroke-width="2" stroke-linecap="round"
+              stroke-linejoin="round">
+              <rect x="8" y="8" width="14" height="14" rx="2"/>
+              <path d="M16 8V4a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h4"/>
+            </svg>
+          </button>
+        ` : ''}
+      </h2>
+      <button class="bare" title="Fermer"
+        onclick="dialog.close()">
+        ${icon('close')}
+      </button>
+    </div>
+    ${html}
+  `;
+
+  const copyBtn = dialog.querySelector('#copyBusinessName');
+
+  if (copyBtn) {
+    const original = copyBtn.innerHTML;
+
+    copyBtn.onclick = async () => {
+      try {
+        await navigator.clipboard.writeText(title);
+
+        copyBtn.innerHTML = '✓';
+        copyBtn.style.color = '#059669';
+        copyBtn.style.background = '#d1fae5';
+
+        setTimeout(() => {
+          copyBtn.innerHTML = original;
+          copyBtn.style.color = '#7045f5';
+          copyBtn.style.background = '#f3efff';
+        }, 1500);
+
+      } catch {
+        window.prompt('Copie le nom du commerce', title);
+      }
+    };
+  }
+
+  dialog.showModal();
+  dialog.scrollTop = 0;
+}const fields={name:'Établissement',city:'Ville',sector:'Secteur',contact:'Interlocuteur',phone:'Téléphone',email:'E-mail',address:'Adresse',offer:'Service ciblé',state:'Statut',due:'Prochaine relance',web:'Présence web',site:'Site internet',source:'Fiche Google ou réseau social',notes:'Remarques et échanges'}
 function select(k,t,list,v,all=false){return `<label>${t}<select name="${k}">${all?'<option value="">Tous</option>':''}${all&&k==='state'?'<option value="first" '+(v==='first'?'selected':'')+'>Premier contact (hors exemples)</option><option value="contact" '+(v==='contact'?'selected':'')+'>À contacter ou à relancer</option>':''}${list.map((l,i)=>{let a=k=='state'?i:l;return `<option value="${esc(a)}" ${String(a)==String(v)?'selected':''}>${esc(l)}</option>`}).join('')}</select></label>`}
 function filters(){modal('Filtrer les prospects',`<form>${['state','city','sector','offer','web'].map(k=>select(k,fields[k],k=='state'?states:[...new Set(data.map(x=>x[k]).filter(Boolean))].sort(),filter[k],true)).join('')}<div class="line wide"><button type="button" onclick="filter={};dialog.close();render()">Réinitialiser</button><button class="primary">Appliquer</button></div></form>`);$('form').onsubmit=e=>{e.preventDefault();filter=Object.fromEntries(new FormData(e.target));page=0;dialog.close();render()}}
 function edit(id){let x=get(id)||{offer:offers[3]},lists={offer:offers,state:states,web:sites}
